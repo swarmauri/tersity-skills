@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.12", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -30,8 +30,12 @@ jobs:
       - run: uv run --frozen ruff check .
       - run: uv run --frozen pytest
       - run: uv run --frozen python scripts/check_distribution_contract.py
-      - run: uv build --no-sources
+      - run: uv build --no-sources --python ${{ matrix.python-version }}
       - run: uv run --frozen twine check dist/*
+      - name: Verify installed wheel on Python ${{ matrix.python-version }}
+        run: >-
+          uv run --isolated --no-project --python ${{ matrix.python-version }}
+          --with dist/*.whl python -I scripts/smoke_installed_python.py
 
   npm:
     runs-on: ubuntu-latest
@@ -65,7 +69,6 @@ jobs:
       - run: uv build --no-sources
       - run: pnpm pack --pack-destination dist-npm --skip-manifest-obfuscation
       - run: uv run --frozen python scripts/compare_distribution_payloads.py dist/*.whl dist-npm/*.tgz
-      - run: uv run --isolated --no-project --with dist/*.whl scripts/smoke_installed_python.py
       - run: uv run --isolated --no-project --with dist/*.tar.gz scripts/smoke_installed_python.py
       - name: Smoke test installed npm tarball
         run: |

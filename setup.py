@@ -8,7 +8,7 @@ PLUGIN_FILES = [
         str(Path("share/tersity-skills/plugin") / path.relative_to(ROOT).parent),
         [str(path.relative_to(ROOT))],
     )
-    for path in ROOT.glob("skills/**/**")
+    for path in sorted(ROOT.glob("skills/**/*"))
     if path.is_file()
 ]
 PLUGIN_FILES += [
