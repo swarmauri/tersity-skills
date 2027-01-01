@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCANNER = Path("skills/measure-codebase/scripts/tersity_scan.py")
 
 
@@ -63,3 +65,28 @@ def test_scanner_excludes_named_directory(tmp_path: Path) -> None:
         text=True,
     )
     assert json.loads(output.stdout)["totals"]["files"] == 1
+
+
+@pytest.mark.parametrize("via_symlink", [False, True])
+def test_repeated_scans_exclude_only_the_output_file(tmp_path: Path, via_symlink: bool) -> None:
+    (tmp_path / "app.py").write_text("value = 1\n", encoding="utf-8")
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "report.md").write_text("# Project notes\n", encoding="utf-8")
+    output = tmp_path / "report.md"
+    if via_symlink:
+        try:
+            output.symlink_to("target.md")
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                pytest.skip("Creating symlinks requires Windows privileges")
+            raise
+    command = [sys.executable, str(SCANNER.resolve()), ".", "--output", "report.md"]
+
+    subprocess.run(command, cwd=tmp_path, check=True)
+    first = json.loads(output.read_text(encoding="utf-8"))
+    assert first["totals"]["files"] == 2
+    assert {item["path"] for item in first["largest_files"]} == {"app.py", "docs/report.md"}
+
+    subprocess.run(command, cwd=tmp_path, check=True)
+    assert json.loads(output.read_text(encoding="utf-8")) == first

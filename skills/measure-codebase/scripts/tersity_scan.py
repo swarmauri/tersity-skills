@@ -151,7 +151,9 @@ def duplicate_blocks(files: dict[str, list[str]], block_size: int) -> list[dict[
     return findings[:50]
 
 
-def scan(root: Path, excludes: set[str], block_size: int) -> dict[str, object]:
+def scan(
+    root: Path, excludes: set[str], block_size: int, output: Path | None = None
+) -> dict[str, object]:
     total = Counts()
     by_language: dict[str, Counts] = defaultdict(Counts)
     details = []
@@ -159,6 +161,10 @@ def scan(root: Path, excludes: set[str], block_size: int) -> dict[str, object]:
     generated = []
     for path in source_files(root, excludes):
         try:
+            if output is not None and (
+                path == output or (path.is_symlink() and path.resolve() == output)
+            ):
+                continue
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
@@ -198,7 +204,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.block_size < 3:
         parser.error("--block-size must be at least 3")
-    report = scan(args.path.resolve(), set(args.exclude), args.block_size)
+    output = args.output.resolve() if args.output else None
+    report = scan(args.path.resolve(), set(args.exclude), args.block_size, output)
     rendered = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.write_text(rendered, encoding="utf-8")
